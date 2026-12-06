@@ -16,7 +16,33 @@ const KEYS = Object.keys(CATS);
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const usd = n => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n || 0);
-const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2600); };
+const toast = m => { const t = $("#toast"), bad = /fail|error|not saved|not a valid|invalid/i.test(m); t.className = bad ? "bad" : ""; t.innerHTML = `${bad ? I.alert : I.check}<span>${esc(m)}</span>`; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2800); };
+
+const svg = p => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const I = {
+  home: svg('<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>'),
+  capcut_buddy_win: svg('<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0V4z"/><path d="M17 5h3v2a3 3 0 01-3 3M7 5H4v2a3 3 0 003 3"/>'),
+  buddy_not_win: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'),
+  apply_need: svg('<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/>'),
+  people: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6"/><path d="M16 5a3.5 3.5 0 010 7M18 14c2 .7 3.5 2.6 3.5 5"/>'),
+  settings: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'),
+  back: svg('<path d="M15 5l-7 7 7 7"/>'),
+  plus: svg('<path d="M12 5v14M5 12h14"/>'),
+  edit: svg('<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>'),
+  trash: svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>'),
+  phone: svg('<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/>'),
+  dollar: svg('<path d="M12 3v18M16 7.5c0-1.7-1.8-3-4-3s-4 1.3-4 3 1.8 2.8 4 3 4 1.3 4 3-1.8 3-4 3-4-1.3-4-3"/>'),
+  go: svg('<path d="M9 5l7 7-7 7"/>'),
+  download: svg('<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>'),
+  upload: svg('<path d="M12 16V5M7 9l5-5 5 5M5 20h14"/>'),
+  table: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M9.5 4.5v15"/>'),
+  logout: svg('<path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3M10 8l-4 4 4 4M6 12h10"/>'),
+  mail: svg('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/>'),
+  lock: svg('<rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 018 0v2.5"/>'),
+  check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  alert: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/>')
+};
+const STATUS = { capcut_buddy_win: "Won", buddy_not_win: "Not won", apply_need: "To apply" };
 
 let app, auth, db, user = null, records = [], people = [], unsub = null, unsubP = null, view = "home", signup = false;
 
@@ -45,7 +71,21 @@ if (firebaseConfig.apiKey.startsWith("PASTE")) {
 const col = () => collection(db, "users", user.uid, "accounts");
 const sorted = list => [...list].sort((a, b) => b.updatedAt - a.updatedAt);
 
-function render() {
+let lastView = null;
+function render() { $("#app").classList.toggle("enter", !!user && view !== lastView); lastView = user ? view : null; renderView(); mountNav(); }
+
+function mountNav() {
+  let n = $("#nav");
+  if (!n) { n = document.createElement("nav"); n.id = "nav"; document.body.appendChild(n); }
+  if (!user) { n.hidden = true; return; }
+  n.hidden = false;
+  const act = view === "people" ? "people" : view === "settings" ? "settings" : "home";
+  n.innerHTML = [["home", "Home", I.home], ["people", "People", I.people], ["settings", "Settings", I.settings]]
+    .map(([k, l, ic]) => `<button data-n="${k}" class="${act === k ? "on" : ""}">${ic}<span>${l}</span></button>`).join("");
+  n.querySelectorAll("button").forEach(b => b.onclick = () => { view = b.dataset.n; render(); window.scrollTo(0, 0); });
+}
+
+function renderView() {
   const el = $("#app");
   if (!user) return renderAuth(el);
   if (view === "home") return renderHome(el);
@@ -55,13 +95,13 @@ function render() {
 }
 
 function renderAuth(el) {
-  el.innerHTML = `<div class="auth"><h1>N M Creator Account</h1><p>${signup ? "Create your app login" : "Log in to your app account"}</p>
-  <label>App email</label><input id="em" type="email" autocomplete="email">
-  <label>App password (min 6 characters)</label><input id="pw" type="password" autocomplete="${signup ? "new-password" : "current-password"}">
+  el.innerHTML = `<div class="auth"><div class="logo">${I.dollar}</div><h1>N M Creator Account</h1><p>${signup ? "Create your app login" : "Log in to your app account"}</p>
+  <label for="em">App email</label><div class="inp">${I.mail}<input id="em" type="email" autocomplete="email"></div>
+  <label for="pw">App password (min 6 characters)</label><div class="inp">${I.lock}<input id="pw" type="password" autocomplete="${signup ? "new-password" : "current-password"}"></div>
   <div class="err" id="err"></div>
   <button class="btn" id="go">${signup ? "Sign Up" : "Login"}</button>
   <button class="link" id="sw">${signup ? "Already have an account? Login" : "New here? Sign Up"}</button>
-  <p style="font-size:.8rem;margin-top:14px">This login is only for this app. Never enter passwords of the Gmail accounts you track.</p></div>`;
+  <p class="fine">This login is only for this app. Never enter passwords of the Gmail accounts you track.</p></div>`;
   $("#sw").onclick = () => { signup = !signup; renderAuth(el); };
   $("#go").onclick = async () => {
     const e = $("#em").value.trim(), p = $("#pw").value;
@@ -78,10 +118,13 @@ const monthLabel = k => { const [y, m] = k.split("-"); return new Date(+y, +m - 
 function renderHome(el) {
   const total = records.filter(r => CATS[r.category]?.amount).reduce((s, r) => s + (Number(r.dollarAmount) || 0), 0);
   const cnt = k => records.filter(r => r.category === k).length;
-  el.innerHTML = `<div class="wrap"><div class="top"><h1>N M Creator Account</h1><button class="icon-btn" id="st" aria-label="Settings">⚙</button></div>
-  <div class="total"><small>Total dollar amount</small><div class="big">${usd(total)}</div><div class="bdt">${bdt(r2(total * USD_TO_BDT))}</div><div class="n">${records.length} total accounts</div></div>
-  <div class="grid">${KEYS.map(k => `<button class="cat${k === "apply_need" ? " wide" : ""}" style="--cc:${CATS[k].color}" data-k="${k}"><b>${CATS[k].label}</b><span class="cnt">${cnt(k)}</span></button>`).join("")}
-  <button class="cat wide" style="--cc:var(--c3)" data-k="people"><b>PEOPLE'S DOLLAR BALANCE</b><span class="sub">Current ${usd(sumP("currentBalance"))} · Lifetime ${usd(sumP("lifetimeTotal"))}</span></button></div>
+  const catSum = k => records.filter(r => r.category === k).reduce((t, r) => t + (Number(r.dollarAmount) || 0), 0);
+  const name = esc((user.email || "").split("@")[0] || "there");
+  el.innerHTML = `<div class="wrap"><div class="hdr"><div class="avl">${esc((name[0] || "N").toUpperCase())}</div><div class="hi"><small>Welcome back</small><b>${name}</b></div><button class="icon-btn" id="st" aria-label="Settings">${I.settings}</button></div>
+  <div class="total"><div class="tl"><span class="chip gold">${I.dollar}</span><small>Total Dollar</small></div><div class="big">${usd(total)}</div><div class="bdt">${bdt(r2(total * USD_TO_BDT))}</div><div class="n"><span>${records.length} total accounts</span><span class="rate">1 USD = ${USD_TO_BDT} BDT</span></div></div>
+  <h2 class="sec">Categories</h2>
+  <div class="grid">${KEYS.map(k => `<button class="cat c-${k}${k === "apply_need" ? " wide" : ""}" style="--cc:${CATS[k].color}" data-k="${k}"><span class="top2"><span class="chip">${I[k]}</span><span class="cnt">${cnt(k)}</span></span><b>${CATS[k].label}</b><span class="sub">${CATS[k].amount ? usd(catSum(k)) : "accounts to apply"}</span></button>`).join("")}
+  <button class="cat wide c-people" data-k="people"><span class="top2"><span class="chip">${I.people}</span><span class="cnt go">${I.go}</span></span><b>PEOPLE'S DOLLAR BALANCE</b><span class="sub">Current ${usd(sumP("currentBalance"))} · Lifetime ${usd(sumP("lifetimeTotal"))}</span></button></div>
   ${analyticsHtml(total)}</div>`;
   $("#st").onclick = () => { view = "settings"; render(); };
   el.querySelectorAll(".cat").forEach(b => b.onclick = () => { view = b.dataset.k; render(); });
@@ -125,9 +168,10 @@ function analyticsHtml(total) {
 function renderList(el) {
   if (!CATS[view]) { view = "home"; return render(); }
   const list = sorted(records.filter(r => r.category === view));
-  el.innerHTML = `<div class="wrap"><div class="top"><button class="icon-btn" id="bk" aria-label="Back">←</button><h1>${CATS[view].label}</h1></div>
+  el.innerHTML = `<div class="wrap"><div class="top"><button class="icon-btn" id="bk" aria-label="Back">${I.back}</button><h1 class="ttl"><span class="chip c-${view}">${I[view]}</span>${CATS[view].label}</h1></div>
+  <div class="strip"><span>${list.length} account${list.length === 1 ? "" : "s"}</span>${CATS[view].amount ? `<b>${usd(list.reduce((t, r) => t + (Number(r.dollarAmount) || 0), 0))}</b>` : ""}</div>
   <div id="items">${list.length ? list.map(rowHtml).join("") : `<div class="empty">No accounts yet. Tap Add account.</div>`}</div>
-  <button class="fab" id="add">+ Add account</button></div>`;
+  <button class="fab" id="add">${I.plus} Add account</button></div>`;
   $("#bk").onclick = () => { view = "home"; render(); };
   $("#add").onclick = () => openForm(null, view);
   el.querySelectorAll("[data-e]").forEach(b => b.onclick = () => openForm(records.find(r => r.id === b.dataset.e)));
@@ -136,21 +180,21 @@ function renderList(el) {
 
 function rowHtml(r) {
   const c = CATS[r.category];
-  return `<div class="row" style="--cc:${c.color}"><div class="main"><div class="nm">${esc(r.accountName)}</div>
-  <div class="meta">Device: ${esc(r.deviceName)}</div></div>
+  return `<div class="row c-${r.category}" style="--cc:${c.color}"><div class="chip">${I[r.category]}</div><div class="main"><div class="nm">${esc(r.accountName)}</div>
+  <div class="meta">${I.phone} ${esc(r.deviceName)}</div><span class="pill"><i></i>${STATUS[r.category]}</span></div>
   ${c.amount ? `<div class="amt">${usd(r.dollarAmount)}</div>` : ""}
-  <div class="acts"><button class="sm" data-e="${esc(r.id)}">Edit</button><button class="sm del" data-d="${esc(r.id)}">Delete</button></div></div>`;
+  <div class="acts"><button class="sm" data-e="${esc(r.id)}" aria-label="Edit">${I.edit}</button><button class="sm del" data-d="${esc(r.id)}" aria-label="Delete">${I.trash}</button></div></div>`;
 }
 
 function openForm(rec, cat) {
   const category = rec ? rec.category : cat;
   const dlg = $("#dlg");
-  dlg.innerHTML = `<h2>${rec ? "Edit" : "Add"} account</h2>
-  <label>Account/Gmail Name</label><input type="text" id="f_n" maxlength="200" value="${esc(rec?.accountName)}">
-  ${CATS[category].amount ? `<label>Dollar Amount</label><input type="number" id="f_a" inputmode="decimal" step="0.01" min="0" value="${rec ? esc(rec.dollarAmount) : ""}">` : ""}
-  <label>Device Name</label><input type="text" id="f_d" maxlength="100" value="${esc(rec?.deviceName)}">
+  dlg.innerHTML = `<div class="dh"><span class="chip c-${category}">${I[category]}</span><div><h2>${rec ? "Edit" : "Add"} account</h2><small>${CATS[category].label}</small></div></div>
+  <label for="f_n">Account/Gmail Name</label><input type="text" id="f_n" maxlength="200" value="${esc(rec?.accountName)}">
+  ${CATS[category].amount ? `<label for="f_a">Dollar Amount</label><div class="inp money"><span class="pre">$</span><input type="number" id="f_a" inputmode="decimal" step="0.01" min="0" value="${rec ? esc(rec.dollarAmount) : ""}"></div>` : ""}
+  <label for="f_d">Device Name</label><input type="text" id="f_d" maxlength="100" value="${esc(rec?.deviceName)}">
   <div class="err" id="f_e"></div>
-  <div class="btns"><button class="btn ghost" id="f_c">Cancel</button><button class="btn" id="f_s">Save</button></div>`;
+  <div class="btns"><button class="btn ghost" id="f_c">Cancel</button><button class="btn" id="f_s">${I.check} Save</button></div>`;
   dlg.showModal();
   $("#f_c").onclick = () => dlg.close();
   $("#f_s").onclick = async () => {
@@ -168,21 +212,21 @@ function openForm(rec, cat) {
 
 function confirmDelete(id) {
   const dlg = $("#dlg");
-  dlg.innerHTML = `<h2>Are you sure you want to delete this account?</h2><div class="btns"><button class="btn ghost" id="d_c">Cancel</button><button class="btn danger" id="d_d">Delete</button></div>`;
+  dlg.innerHTML = `<div class="dlgi">${I.trash}</div><h2>Are you sure you want to delete this account?</h2><div class="btns"><button class="btn ghost" id="d_c">Cancel</button><button class="btn danger" id="d_d">Delete</button></div>`;
   dlg.showModal();
   $("#d_c").onclick = () => dlg.close();
   $("#d_d").onclick = async () => { dlg.close(); try { await deleteDoc(doc(col(), id)); toast("Account deleted"); } catch (e) { toast("Delete failed: " + e.code); } };
 }
 
 function renderSettings(el) {
-  el.innerHTML = `<div class="wrap set"><div class="top"><button class="icon-btn" id="bk" aria-label="Back">←</button><h1>Settings</h1></div>
-  <p class="sync">Signed in as ${esc(user.email)}. Data syncs live between all phones using this login.</p>
-  <button class="btn" id="bu">Backup Data (JSON)</button>
-  <button class="btn ghost" id="ej">Export Data (JSON)</button>
-  <button class="btn ghost" id="ec">Export Data (CSV)</button>
-  <button class="btn ghost" id="rs">Restore Data</button>
+  const item = (id, ic, g, t, sub) => `<button class="item" id="${id}"><span class="chip ${g}">${I[ic]}</span><span class="tx"><b>${t}</b><small>${sub}</small></span>${I.go}</button>`;
+  el.innerHTML = `<div class="wrap set"><div class="top"><button class="icon-btn" id="bk" aria-label="Back">${I.back}</button><h1 class="ttl"><span class="chip g-purple">${I.settings}</span>Settings</h1></div>
+  <div class="acct"><div class="avl">${esc((user.email || "N")[0].toUpperCase())}</div><div class="main"><b>${esc(user.email)}</b><small>Data syncs live between all phones using this login.</small></div></div>
+  <h2 class="sec">Backup &amp; Export</h2>
+  <div class="list">${item("bu", "download", "g-green", "Backup Data", "Save every record as a JSON file")}${item("ej", "download", "g-blue", "Export Data (JSON)", "Records as a JSON file")}${item("ec", "table", "g-gold", "Export Data (CSV)", "Open in Excel or Sheets")}${item("rs", "upload", "g-purple", "Restore Data", "Merge a backup, nothing is deleted")}</div>
   <input type="file" id="file" accept="application/json,.json" hidden>
-  <button class="btn danger" id="lo">Logout</button></div>`;
+  <h2 class="sec">Session</h2>
+  <button class="btn danger" id="lo">${I.logout} Logout</button></div>`;
   $("#bk").onclick = () => { view = "home"; render(); };
   $("#bu").onclick = () => download(`nm-backup-${stamp()}.json`, jsonOut(), "application/json");
   $("#ej").onclick = () => download(`nm-export-${stamp()}.json`, jsonOut(), "application/json");
@@ -232,8 +276,8 @@ async function readRestore(file) {
     const toWrite = valid.filter(r => !have.has(r.id) || have.get(r.id).updatedAt < r.updatedAt);
     const added = toWrite.filter(r => !have.has(r.id)).length, updated = toWrite.length - added;
     const dlg = $("#dlg");
-    dlg.innerHTML = `<h2>Restore data?</h2><p>${valid.length} valid records found.<br>${added} will be added, ${updated} will be updated (backup is newer), ${valid.length - toWrite.length} skipped.<br>${pvalid.length ? `People balances: ${pWrite.length} will be written (only where the backup is newer).<br>` : ""}<b>Nothing will be deleted.</b></p>
-    <div class="btns"><button class="btn ghost" id="r_c">Cancel</button><button class="btn" id="r_o">Restore</button></div>`;
+    dlg.innerHTML = `<div class="dlgi info">${I.upload}</div><h2>Restore data?</h2><p>${valid.length} valid records found.<br>${added} will be added, ${updated} will be updated (backup is newer), ${valid.length - toWrite.length} skipped.<br>${pvalid.length ? `People balances: ${pWrite.length} will be written (only where the backup is newer).<br>` : ""}<b>Nothing will be deleted.</b></p>
+    <div class="btns"><button class="btn ghost" id="r_c">Cancel</button><button class="btn" id="r_o">${I.upload} Restore</button></div>`;
     dlg.showModal();
     $("#r_c").onclick = () => dlg.close();
     $("#r_o").onclick = async () => {
@@ -268,14 +312,14 @@ async function savePerson(id, mutate) {
 }
 
 function renderPeople(el) {
-  const list = peopleList();
-  el.innerHTML = `<div class="wrap"><div class="top"><button class="icon-btn" id="bk" aria-label="Back">←</button><h1>PEOPLE'S DOLLAR BALANCE</h1></div>
-  <div class="total"><small>Total Current Balance</small><div class="big">${usd(sumP("currentBalance"))}</div>
-  <small>Total Lifetime Received</small><div class="big" style="font-size:1.8rem;color:var(--c3)">${usd(sumP("lifetimeTotal"))}</div></div>
-  ${list.map(p => `<div class="row" style="--cc:var(--c3);display:block"><div class="nm" style="font-size:1.1rem;margin-bottom:8px">${esc(p.name)}</div>
-  <div class="meta">Current Balance</div><div class="amt" style="font-size:1.4rem">${usd(p.currentBalance)}</div>
-  <div class="meta" style="margin-top:8px">Lifetime Total Received</div><div class="amt" style="color:var(--c3)">${usd(p.lifetimeTotal)}</div>
-  <div class="btns"><button class="btn" data-add="${p.id}">Add Dollar</button><button class="btn ghost" data-pe="${p.id}">Edit</button></div></div>`).join("")}</div>`;
+  const list = peopleList(), tone = ["g-purple", "g-green", "g-blue"];
+  el.innerHTML = `<div class="wrap"><div class="top"><button class="icon-btn" id="bk" aria-label="Back">${I.back}</button><h1 class="ttl"><span class="chip c-people">${I.people}</span>PEOPLE'S DOLLAR BALANCE</h1></div>
+  <div class="total"><div class="tl"><span class="chip gold">${I.dollar}</span><small>Total Current Balance</small></div><div class="big">${usd(sumP("currentBalance"))}</div>
+  <div class="n"><span>Total Lifetime Received</span><b class="lt">${usd(sumP("lifetimeTotal"))}</b></div></div>
+  <h2 class="sec">People</h2>
+  ${list.map((p, i) => `<div class="pcard"><div class="ph"><div class="avl sm ${tone[i % 3]}">${esc((p.name || "?")[0].toUpperCase())}</div><div class="nm">${esc(p.name)}</div></div>
+  <div class="stats"><div class="stat"><small>Current Balance</small><b>${usd(p.currentBalance)}</b></div><div class="stat gold"><small>Lifetime Total Received</small><b>${usd(p.lifetimeTotal)}</b></div></div>
+  <div class="btns"><button class="btn" data-add="${p.id}">${I.plus} Add Dollar</button><button class="btn ghost" data-pe="${p.id}">${I.edit} Edit</button></div></div>`).join("")}</div>`;
   $("#bk").onclick = () => { view = "home"; render(); };
   el.querySelectorAll("[data-add]").forEach(b => b.onclick = () => addDollar(b.dataset.add));
   el.querySelectorAll("[data-pe]").forEach(b => b.onclick = () => editPerson(b.dataset.pe));
@@ -283,9 +327,9 @@ function renderPeople(el) {
 
 function addDollar(id) {
   const p = peopleList().find(x => x.id === id), dlg = $("#dlg");
-  dlg.innerHTML = `<h2>Add Dollar — ${esc(p.name)}</h2><p class="sync">Adds to both Current Balance and Lifetime Total Received.</p>
-  <label>Amount (USD)</label><input type="number" id="a_v" inputmode="decimal" step="0.01" min="0.01">
-  <div class="err" id="a_e"></div><div class="btns"><button class="btn ghost" id="a_c">Cancel</button><button class="btn" id="a_s">Add</button></div>`;
+  dlg.innerHTML = `<div class="dh"><span class="chip c-people">${I.plus}</span><div><h2>Add Dollar — ${esc(p.name)}</h2><small>Adds to Current Balance and Lifetime Total Received.</small></div></div>
+  <label for="a_v">Amount (USD)</label><div class="inp money"><span class="pre">$</span><input type="number" id="a_v" inputmode="decimal" step="0.01" min="0.01"></div>
+  <div class="err" id="a_e"></div><div class="btns"><button class="btn ghost" id="a_c">Cancel</button><button class="btn" id="a_s">${I.plus} Add</button></div>`;
   dlg.showModal();
   $("#a_c").onclick = () => dlg.close();
   $("#a_s").onclick = async () => {
@@ -299,11 +343,11 @@ function addDollar(id) {
 
 function editPerson(id) {
   const p = peopleList().find(x => x.id === id), dlg = $("#dlg");
-  dlg.innerHTML = `<h2>Edit — ${esc(p.name)}</h2>
-  <label>Name</label><input type="text" id="e_n" maxlength="100" value="${esc(p.name)}">
-  <label>Current Balance (USD)</label><input type="number" id="e_c" inputmode="decimal" step="0.01" min="0" value="${p.currentBalance}">
-  <label>Lifetime Total Received (USD)</label><input type="number" id="e_l" inputmode="decimal" step="0.01" min="0" value="${p.lifetimeTotal}">
-  <div class="err" id="e_e"></div><div class="btns"><button class="btn ghost" id="e_x">Cancel</button><button class="btn" id="e_s">Save</button></div>`;
+  dlg.innerHTML = `<div class="dh"><span class="chip c-people">${I.edit}</span><div><h2>Edit — ${esc(p.name)}</h2><small>Only the fields you change are saved.</small></div></div>
+  <label for="e_n">Name</label><input type="text" id="e_n" maxlength="100" value="${esc(p.name)}">
+  <label for="e_c">Current Balance (USD)</label><div class="inp money"><span class="pre">$</span><input type="number" id="e_c" inputmode="decimal" step="0.01" min="0" value="${p.currentBalance}"></div>
+  <label for="e_l">Lifetime Total Received (USD)</label><div class="inp money"><span class="pre">$</span><input type="number" id="e_l" inputmode="decimal" step="0.01" min="0" value="${p.lifetimeTotal}"></div>
+  <div class="err" id="e_e"></div><div class="btns"><button class="btn ghost" id="e_x">Cancel</button><button class="btn" id="e_s">${I.check} Save</button></div>`;
   dlg.showModal();
   $("#e_x").onclick = () => dlg.close();
   $("#e_s").onclick = async () => {
