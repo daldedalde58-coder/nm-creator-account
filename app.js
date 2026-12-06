@@ -10,7 +10,6 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 const CATS = {
   capcut_buddy_win: { label: "CAPCUT BUDDY WIN", color: "var(--c1)", amount: true },
   buddy_not_win:    { label: "BUDDY NOT WIN",    color: "var(--c2)", amount: true },
-  partner_account:  { label: "PARTNER ACCOUNT",  color: "var(--c3)", amount: true },
   apply_need:       { label: "APPLY NEED",       color: "var(--c4)", amount: false }
 };
 const KEYS = Object.keys(CATS);
@@ -19,7 +18,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const usd = n => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n || 0);
 const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2600); };
 
-let app, auth, db, user = null, records = [], people = [], unsub = null, unsubP = null, view = "home", query = "", signup = false;
+let app, auth, db, user = null, records = [], people = [], unsub = null, unsubP = null, view = "home", signup = false;
 
 if (firebaseConfig.apiKey.startsWith("PASTE")) {
   document.body.innerHTML = '<div class="auth"><h1>Setup needed</h1><p>Open <b>firebase-config.js</b> and paste your own Firebase web app config, then reload.</p></div>';
@@ -35,7 +34,7 @@ if (firebaseConfig.apiKey.startsWith("PASTE")) {
     if (u) {
       unsubP = onSnapshot(collection(db, "users", u.uid, "people"), snap => { people = snap.docs.map(d => d.data()); render(); }, e => toast("Sync error: " + e.code));
       unsub = onSnapshot(collection(db, "users", u.uid, "accounts"), snap => {
-        records = snap.docs.map(d => d.data());
+        records = snap.docs.map(d => d.data()).filter(r => CATS[r.category]);
         render();
       }, e => toast("Sync error: " + e.code));
     }
@@ -72,32 +71,65 @@ function renderAuth(el) {
   };
 }
 
+const USD_TO_BDT = 110; // fixed rate, intentionally not configurable
+const bdt = n => "BDT ৳" + new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+const monthLabel = k => { const [y, m] = k.split("-"); return new Date(+y, +m - 1, 1).toLocaleString("en-US", { month: "short" }) + " " + y.slice(2); };
+
 function renderHome(el) {
   const total = records.filter(r => CATS[r.category]?.amount).reduce((s, r) => s + (Number(r.dollarAmount) || 0), 0);
   const cnt = k => records.filter(r => r.category === k).length;
   el.innerHTML = `<div class="wrap"><div class="top"><h1>N M Creator Account</h1><button class="icon-btn" id="st" aria-label="Settings">⚙</button></div>
-  <div class="total"><small>Total dollar amount</small><div class="big">${usd(total)}</div><div class="n">${records.length} total accounts</div></div>
-  <div class="grid">${KEYS.map((k, i) => `<button class="cat" style="--cc:${CATS[k].color}" data-k="${k}"><b>${CATS[k].label}</b><span class="cnt">${cnt(k)}</span></button>`).join("")}
-  <button class="cat wide" style="--cc:var(--c5)" data-k="all"><b>ALL CREATOR ACCOUNT CENTRE</b><span class="sub">${records.length} accounts · search and manage everything</span></button>
-  <button class="cat wide" style="--cc:var(--c3)" data-k="people"><b>PEOPLE'S DOLLAR BALANCE</b><span class="sub">Current ${usd(sumP("currentBalance"))} · Lifetime ${usd(sumP("lifetimeTotal"))}</span></button></div></div>`;
+  <div class="total"><small>Total dollar amount</small><div class="big">${usd(total)}</div><div class="bdt">${bdt(r2(total * USD_TO_BDT))}</div><div class="n">${records.length} total accounts</div></div>
+  <div class="grid">${KEYS.map(k => `<button class="cat${k === "apply_need" ? " wide" : ""}" style="--cc:${CATS[k].color}" data-k="${k}"><b>${CATS[k].label}</b><span class="cnt">${cnt(k)}</span></button>`).join("")}
+  <button class="cat wide" style="--cc:var(--c3)" data-k="people"><b>PEOPLE'S DOLLAR BALANCE</b><span class="sub">Current ${usd(sumP("currentBalance"))} · Lifetime ${usd(sumP("lifetimeTotal"))}</span></button></div>
+  ${analyticsHtml(total)}</div>`;
   $("#st").onclick = () => { view = "settings"; render(); };
-  el.querySelectorAll(".cat").forEach(b => b.onclick = () => { view = b.dataset.k; query = ""; render(); });
+  el.querySelectorAll(".cat").forEach(b => b.onclick = () => { view = b.dataset.k; render(); });
+}
+
+function analyticsHtml(total) {
+  // A. Category-wise dollars (doughnut)
+  const parts = ["capcut_buddy_win", "buddy_not_win"].map(k => ({ label: CATS[k].label, color: CATS[k].color, v: r2(records.filter(r => r.category === k).reduce((s, r) => s + (Number(r.dollarAmount) || 0), 0)) }));
+  const sum = parts.reduce((t, p) => t + p.v, 0);
+  let off = 0;
+  const arcs = sum > 0 ? parts.filter(p => p.v > 0).map(p => {
+    const pct = p.v / sum * 100;
+    const c = `<circle cx="21" cy="21" r="15.9155" fill="none" stroke="${p.color}" stroke-width="6" stroke-dasharray="${pct} ${100 - pct}" stroke-dashoffset="${25 - off}"/>`;
+    off += pct; return c;
+  }).join("") : "";
+  const donut = `<svg viewBox="0 0 42 42" class="donut" role="img" aria-label="Dollar amount by category"><circle cx="21" cy="21" r="15.9155" fill="none" stroke="var(--line)" stroke-width="6"/>${arcs}<text x="21" y="22.2" text-anchor="middle" fill="currentColor" font-size="3.4" font-weight="700">${usd(sum)}</text></svg>`;
+  const legend = parts.map(p => `<div class="lg"><i style="background:${p.color}"></i><span>${p.label}</span><b>${usd(p.v)}</b></div>`).join("");
+
+  // B. Monthly income (by the date each account record was added)
+  const by = {};
+  records.filter(r => CATS[r.category]?.amount && r.createdAt).forEach(r => {
+    const d = new Date(r.createdAt), k = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+    by[k] = r2((by[k] || 0) + (Number(r.dollarAmount) || 0));
+  });
+  const ks = Object.keys(by).sort();
+  let months = [];
+  if (ks.length) {
+    let [y, m] = ks[0].split("-").map(Number); const [ey, em] = ks[ks.length - 1].split("-").map(Number);
+    while (y < ey || (y === ey && m <= em)) { const k = y + "-" + String(m).padStart(2, "0"); months.push([k, by[k] || 0]); if (++m > 12) { m = 1; y++; } }
+    months = months.slice(-12);
+  }
+  const max = Math.max(0, ...months.map(x => x[1]));
+  const bars = months.map(([k, v]) => `<div class="bc"><span class="bv">${usd(v)}</span><div class="bt"><div class="bb" style="height:${max && v > 0 ? Math.max(v / max * 100, 3) : 0}%"></div></div><span class="bl">${monthLabel(k)}</span></div>`).join("");
+
+  return `<div class="an"><h2>Income Analytics</h2>
+  <div class="panel"><h3>Category-wise Dollar Chart</h3>${sum > 0 ? `<div class="dn">${donut}<div class="legend">${legend}</div></div>` : `<div class="empty">No dollar data yet.</div>`}</div>
+  <div class="panel"><h3>Monthly Income Chart</h3>${months.length ? `<div class="bars">${bars}</div><div class="sync">Grouped by the month each account was added (last 12 months).</div>` : `<div class="empty">No dollar data yet.</div>`}</div>
+  <div class="panel"><h3>Dollar to BDT Summary</h3><div class="sumbox"><div><small>Total Dollar</small><b>${usd(total)}</b></div><div><small>BDT Equivalent (1 USD = ${USD_TO_BDT} BDT)</small><b>${bdt(r2(total * USD_TO_BDT))}</b></div></div></div></div>`;
 }
 
 function renderList(el) {
-  const all = view === "all";
-  const q = query.trim().toLowerCase();
-  let list = all ? records : records.filter(r => r.category === view);
-  if (q) list = list.filter(r => [r.accountName, r.deviceName, CATS[r.category]?.label].some(v => (v || "").toLowerCase().includes(q)));
-  list = sorted(list);
-  const title = all ? "ALL CREATOR ACCOUNT CENTRE" : CATS[view].label;
-  el.innerHTML = `<div class="wrap"><div class="top"><button class="icon-btn" id="bk" aria-label="Back">←</button><h1>${title}</h1></div>
-  ${all ? `<input type="search" id="q" placeholder="Search account, device or category" value="${esc(query)}">` : ""}
-  <div id="items">${list.length ? list.map(rowHtml).join("") : `<div class="empty">${q ? "No matches." : "No accounts yet. Tap Add account."}</div>`}</div>
-  ${all ? "" : `<button class="fab" id="add">+ Add account</button>`}</div>`;
+  if (!CATS[view]) { view = "home"; return render(); }
+  const list = sorted(records.filter(r => r.category === view));
+  el.innerHTML = `<div class="wrap"><div class="top"><button class="icon-btn" id="bk" aria-label="Back">←</button><h1>${CATS[view].label}</h1></div>
+  <div id="items">${list.length ? list.map(rowHtml).join("") : `<div class="empty">No accounts yet. Tap Add account.</div>`}</div>
+  <button class="fab" id="add">+ Add account</button></div>`;
   $("#bk").onclick = () => { view = "home"; render(); };
-  if (all) $("#q").oninput = e => { query = e.target.value; const pos = e.target.selectionStart; render(); const n = $("#q"); n.focus(); n.setSelectionRange(pos, pos); };
-  if (!all) $("#add").onclick = () => openForm(null, view);
+  $("#add").onclick = () => openForm(null, view);
   el.querySelectorAll("[data-e]").forEach(b => b.onclick = () => openForm(records.find(r => r.id === b.dataset.e)));
   el.querySelectorAll("[data-d]").forEach(b => b.onclick = () => confirmDelete(b.dataset.d));
 }
@@ -105,7 +137,7 @@ function renderList(el) {
 function rowHtml(r) {
   const c = CATS[r.category];
   return `<div class="row" style="--cc:${c.color}"><div class="main"><div class="nm">${esc(r.accountName)}</div>
-  <div class="meta">Device: ${esc(r.deviceName)}</div>${view === "all" ? `<span class="tag">${c.label}</span>` : ""}</div>
+  <div class="meta">Device: ${esc(r.deviceName)}</div></div>
   ${c.amount ? `<div class="amt">${usd(r.dollarAmount)}</div>` : ""}
   <div class="acts"><button class="sm" data-e="${esc(r.id)}">Edit</button><button class="sm del" data-d="${esc(r.id)}">Delete</button></div></div>`;
 }
@@ -114,7 +146,6 @@ function openForm(rec, cat) {
   const category = rec ? rec.category : cat;
   const dlg = $("#dlg");
   dlg.innerHTML = `<h2>${rec ? "Edit" : "Add"} account</h2>
-  ${rec && view === "all" ? "" : ""}
   <label>Account/Gmail Name</label><input type="text" id="f_n" maxlength="200" value="${esc(rec?.accountName)}">
   ${CATS[category].amount ? `<label>Dollar Amount</label><input type="number" id="f_a" inputmode="decimal" step="0.01" min="0" value="${rec ? esc(rec.dollarAmount) : ""}">` : ""}
   <label>Device Name</label><input type="text" id="f_d" maxlength="100" value="${esc(rec?.deviceName)}">

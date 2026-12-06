@@ -51,3 +51,24 @@ dialog h2{margin:0 0 12px;font-size:1.1rem}
 .set .btn{margin-bottom:10px}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.total .bdt{font-size:1.25rem;font-weight:700;color:var(--c5);margin-bottom:4px}
+.an h2{font-size:1.05rem;margin:22px 0 10px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
+.panel h3{margin:0 0 12px;font-size:.9rem;color:var(--mute);font-weight:600}
+.dn{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.donut{width:150px;height:150px;flex:0 0 auto;transform:none}
+.legend{flex:1;min-width:150px}
+.lg{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:.85rem}
+.lg i{width:12px;height:12px;border-radius:4px;flex:0 0 auto}
+.lg span{flex:1}
+.bars{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
+.bc{flex:0 0 62px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.bt{height:130px;width:100%;display:flex;align-items:flex-end;background:var(--card2);border-radius:8px;overflow:hidden}
+.bb{width:100%;background:var(--green);border-radius:6px 6px 0 0;transition:height .4s ease}
+.bv{font-size:.65rem;color:var(--text)}
+.bl{font-size:.7rem;color:var(--mute)}
+.sumbox{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+.sumbox small{display:block;color:var(--mute);font-size:.75rem;margin-bottom:4px}
+.sumbox b{font-size:1.15rem;overflow-wrap:anywhere}
+@media(max-width:380px){.sumbox{grid-template-columns:1fr}}
