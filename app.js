@@ -170,8 +170,9 @@ function renderList(el) {
   const list = sorted(records.filter(r => r.category === view));
   el.innerHTML = `<div class="wrap"><div class="top"><button class="icon-btn" id="bk" aria-label="Back">${I.back}</button><h1 class="ttl"><span class="chip c-${view}">${I[view]}</span>${CATS[view].label}</h1></div>
   <div class="strip"><span>${list.length} account${list.length === 1 ? "" : "s"}</span>${CATS[view].amount ? `<b>${usd(list.reduce((t, r) => t + (Number(r.dollarAmount) || 0), 0))}</b>` : ""}</div>
+  <button class="btn add" id="add">${I.plus} Add account</button>
   <div id="items">${list.length ? list.map(rowHtml).join("") : `<div class="empty">No accounts yet. Tap Add account.</div>`}</div>
-  <button class="fab" id="add">${I.plus} Add account</button></div>`;
+  </div>`;
   $("#bk").onclick = () => { view = "home"; render(); };
   $("#add").onclick = () => openForm(null, view);
   el.querySelectorAll("[data-e]").forEach(b => b.onclick = () => openForm(records.find(r => r.id === b.dataset.e)));
@@ -180,10 +181,11 @@ function renderList(el) {
 
 function rowHtml(r) {
   const c = CATS[r.category];
-  return `<div class="row c-${r.category}" style="--cc:${c.color}"><div class="chip">${I[r.category]}</div><div class="main"><div class="nm">${esc(r.accountName)}</div>
-  <div class="meta">${I.phone} ${esc(r.deviceName)}</div><span class="pill"><i></i>${STATUS[r.category]}</span></div>
-  ${c.amount ? `<div class="amt">${usd(r.dollarAmount)}</div>` : ""}
-  <div class="acts"><button class="sm" data-e="${esc(r.id)}" aria-label="Edit">${I.edit}</button><button class="sm del" data-d="${esc(r.id)}" aria-label="Delete">${I.trash}</button></div></div>`;
+  return `<div class="row c-${r.category}" style="--cc:${c.color}">
+  <div class="rh"><div class="chip">${I[r.category]}</div><div class="main"><div class="nm">${esc(r.accountName)}</div>
+  <div class="meta">${I.phone}<span>${esc(r.deviceName)}</span></div><span class="pill"><i></i>${STATUS[r.category]}</span></div></div>
+  <div class="rf">${c.amount ? `<div class="amt">${usd(r.dollarAmount)}</div>` : "<span></span>"}
+  <div class="acts"><button class="sm" data-e="${esc(r.id)}" aria-label="Edit">${I.edit}</button><button class="sm del" data-d="${esc(r.id)}" aria-label="Delete">${I.trash}</button></div></div></div>`;
 }
 
 function openForm(rec, cat) {
@@ -220,10 +222,10 @@ function confirmDelete(id) {
 
 function renderSettings(el) {
   const item = (id, ic, g, t, sub) => `<button class="item" id="${id}"><span class="chip ${g}">${I[ic]}</span><span class="tx"><b>${t}</b><small>${sub}</small></span>${I.go}</button>`;
-  el.innerHTML = `<div class="wrap set"><div class="top"><button class="icon-btn" id="bk" aria-label="Back">${I.back}</button><h1 class="ttl"><span class="chip g-purple">${I.settings}</span>Settings</h1></div>
+  el.innerHTML = `<div class="wrap set"><div class="top"><button class="icon-btn" id="bk" aria-label="Back">${I.back}</button><h1 class="ttl"><span class="chip g-d">${I.settings}</span>Settings</h1></div>
   <div class="acct"><div class="avl">${esc((user.email || "N")[0].toUpperCase())}</div><div class="main"><b>${esc(user.email)}</b><small>Data syncs live between all phones using this login.</small></div></div>
   <h2 class="sec">Backup &amp; Export</h2>
-  <div class="list">${item("bu", "download", "g-green", "Backup Data", "Save every record as a JSON file")}${item("ej", "download", "g-blue", "Export Data (JSON)", "Records as a JSON file")}${item("ec", "table", "g-gold", "Export Data (CSV)", "Open in Excel or Sheets")}${item("rs", "upload", "g-purple", "Restore Data", "Merge a backup, nothing is deleted")}</div>
+  <div class="list">${item("bu", "download", "g-a", "Backup Data", "Save every record as a JSON file")}${item("ej", "download", "g-b", "Export Data (JSON)", "Records as a JSON file")}${item("ec", "table", "g-c", "Export Data (CSV)", "Open in Excel or Sheets")}${item("rs", "upload", "g-d", "Restore Data", "Merge a backup, nothing is deleted")}</div>
   <input type="file" id="file" accept="application/json,.json" hidden>
   <h2 class="sec">Session</h2>
   <button class="btn danger" id="lo">${I.logout} Logout</button></div>`;
@@ -312,7 +314,7 @@ async function savePerson(id, mutate) {
 }
 
 function renderPeople(el) {
-  const list = peopleList(), tone = ["g-purple", "g-green", "g-blue"];
+  const list = peopleList(), tone = ["g-d", "g-a", "g-b"];
   el.innerHTML = `<div class="wrap"><div class="top"><button class="icon-btn" id="bk" aria-label="Back">${I.back}</button><h1 class="ttl"><span class="chip c-people">${I.people}</span>PEOPLE'S DOLLAR BALANCE</h1></div>
   <div class="total"><div class="tl"><span class="chip gold">${I.dollar}</span><small>Total Current Balance</small></div><div class="big">${usd(sumP("currentBalance"))}</div>
   <div class="n"><span>Total Lifetime Received</span><b class="lt">${usd(sumP("lifetimeTotal"))}</b></div></div>
